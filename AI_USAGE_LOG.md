@@ -226,3 +226,10 @@ Tests were run with Flask's test client using a temporary SQLite database and te
 | Review and validation | The implementation was checked against the assignment requirements. Flask test-client checks covered registration/login, guest/customer/staff route access, private customer orders, staff access to all orders, and the custom 404 response. Checks used an isolated temporary database. |
 | AI-generated documentation | Added the Access Test Results table with observed responses and the Application Features and Implementation Notes table describing relevant schema, route, and template evidence. |
 | Limitations | The development staff credential is for local assignment testing only. The project still uses the specified development secret-key fallback unless `SECRET_KEY` is set in the environment. |
+
+### Additional assignment work — December 1, 2026
+
+| Activity | AI assistance provided | Verification |
+|---|---|---|
+| Authentication regression tests | Added `tests/test_auth_access.py` to check registration validation and password hashing, duplicate usernames, login errors, POST-only logout, guest/customer/staff route permissions, customer order privacy, staff visibility of all orders, staff-only POST restrictions, and custom 404 behavior. | Ran `.\venv\Scripts\python.exe -m unittest discover -s tests -v`; all 8 tests passed. Tests use an isolated temporary SQLite database. |
+| Setup and testing guide | Added `AUTHENTICATION_TESTING.md` with local initialization and run commands, development-account caveat, role access summary, and the test command. | Confirmed commands and documented routes match the implemented Flask application. |
