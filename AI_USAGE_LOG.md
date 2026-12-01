@@ -151,3 +151,78 @@ Before-and-after screenshots are saved in `iteration_screenshots/feedback_1_cate
 ### Verification and limitations
 
 Confirmed the category jump link works, the save confirmation appears after a successful submission, and the kitchen board displays the status guide, badges, and appropriate next-status controls. The relevant application pages returned HTTP 200, and `git diff --check` passed. A complete customer order-submission flow was not verified as part of these feedback-driven changes.
+
+## Authentication and Role-Based Access Assignment — December 1, 2026
+
+**Project:** Café Calle Ocho Ordering Application
+
+**AI tool:** AI assistant using Copilot SDK in VS Code
+
+AI assistance was used to implement user accounts, authentication, role-based page protection, navigation changes, customer order ownership, and a custom 404 page for the supplied Flask assignment guide.
+
+| Activity | AI assistance provided | Verification |
+|---|---|---|
+| Database users table | Updated `schema.sql` to add a `users` table with an auto-incrementing ID, unique username, password hash, and a role constraint limited to `customer` or `staff`. | Reinitialized the SQLite database and confirmed the `users` table and constraints. |
+| Order ownership | Added `user_id` to the `orders` table as a foreign key reference to `users(id)`. | Reinitialized the database and verified the updated table schema. |
+| Staff initialization | Updated `db.py` to create the staff account `admin` with the supplied development password, hashed using `generate_password_hash()`, and only when that username does not already exist. | Ran `flask init-db` successfully and verified the staff login. |
+| Secret key | Confirmed `app.py` configures `SECRET_KEY` from the `SECRET_KEY` environment variable with the development fallback `dev`. | The application started and Flask session tests completed successfully. |
+| Registration | Added `/register` with GET and POST support, username and password validation, password hashing, parameterized SQL, customer-role assignment, duplicate-username handling, and flash messages. | Registered a temporary test customer, confirmed login, and removed the test account from the database afterward. |
+| Login and logout | Added `/login` and POST-only `/logout` routes. Login clears the session, stores `session["user_id"]`, verifies the password hash, and redirects to the home page. | Tested successful staff and customer login and logout behavior. |
+| Logged-in user loading | Added `load_logged_in_user()` to retrieve the current user into `g.user` on every request. | Confirmed guest, customer, and staff views receive the correct session state. |
+| Access decorators | Added `login_required` and `staff_required`, and applied them to staff and protected routes. | Guest staff-page requests redirected to login; customer requests returned 403; staff requests returned 200. |
+| Customer order protection | Restricted `/orders` to the logged-in user's `user_id` for customer accounts and included `g.user["id"]` when creating customer orders. | Verified customer staff-page restrictions and the database ownership field in the order creation flow. |
+| Navigation | Updated `base.html` to show Login and Register to guests, My Orders and logout to customers, and the Kitchen Board and Menu Admin to staff. | Reviewed the role-specific navigation and exercised the related routes. |
+| 404 page | Added `404.html` and a custom Flask 404 error handler. | Requested an unknown route and confirmed an HTTP 404 response rendered the custom page. |
+| Application startup | Started `app.py` and verified that the Flask development server responded successfully. | Confirmed `http://127.0.0.1:5000/` returned HTTP 200. |
+
+### Assignment credentials used for development verification
+
+The development staff account created by the database initialization was:
+
+- Username: `admin`
+- Password: `Admin12345`
+
+The password is stored as a Werkzeug password hash and is not stored in the database as plain text.
+
+### Verification and limitations
+
+The database initialization, staff login, temporary customer registration and login, guest redirects, staff route access, customer 403 restrictions, custom 404 route, and application startup were tested. The temporary customer account was deleted after testing. A real production secret key was not created or committed; the assignment's development fallback remains in use.
+
+### Access Test Results
+
+Tests were run with Flask's test client using a temporary SQLite database and test sessions for guest, customer, and staff. The temporary test database was removed afterward; the project database was not changed.
+
+| Page | Guest – expected result | Customer – expected result | Staff – expected result | Actual result / notes |
+|---|---|---|---|---|
+| Home | Opens | Opens | Opens | Passed: guest 200, customer 200, staff 200. |
+| My Orders | Redirect to login | Only own orders | Own orders or all (explain) | Passed: guest redirected to `/login` (302); customer saw their own order (201) and not another customer's order (202); staff saw orders belonging to both customers (all orders). |
+| Kitchen Board | Redirect to login | 403 Forbidden | Opens | Passed: guest redirected to `/login` (302); customer received 403; staff opened the page (200). |
+| Menu Admin | Redirect to login | 403 Forbidden | Opens | Passed: guest redirected to `/login` (302); customer received 403; staff opened the page (200). |
+| `/does-not-exist` | Custom 404 | Custom 404 | Custom 404 | Passed: all roles received HTTP 404 and the custom page displayed “Page Not Found.” |
+
+**Result:** All actual results matched the expected access behavior. The order-visibility check used separate test customers to verify that customer orders are private while staff can view all customers' orders.
+
+### Application Features and Implementation Notes
+
+| Feature | What the application should do | Implementation evidence / notes |
+|---|---|---|
+| Users table | Store username, password_hash, and role (customer or staff). | `schema.sql` defines `users` with an auto-incrementing `id`, unique and required `username`, required `password_hash`, and a required `role` constrained to `customer` or `staff`. The `orders.user_id` column references `users(id)`. |
+| Password security | Use `generate_password_hash()` when registering and `check_password_hash()` when logging in. | `/register` stores `generate_password_hash(password)` instead of the plain-text password. `/login` verifies credentials with `check_password_hash(user["password_hash"], password)` and uses the same error message for an unknown username and an incorrect password. |
+| Registration | Validate username and password; handle duplicate usernames without crashing. | `app.py` provides GET/POST `/register`; it rejects an empty username and passwords shorter than eight characters, assigns new accounts the `customer` role, uses parameterized SQL, catches `sqlite3.IntegrityError`, and flashes “That username is taken.” `templates/register.html` provides the registration form. |
+| Login and logout | Use Flask session; clear session on login and logout. | GET/POST `/login` clears the session and stores the authenticated account ID in `session["user_id"]`. POST-only `/logout` clears the session. Forms are in `templates/login.html`, and the navigation logout form submits by POST. |
+| Current user | Load the signed-in account into `g.user` before each request. | The `@app.before_request` function `load_logged_in_user()` reads `session["user_id"]`; it sets `g.user` to `None` for a guest or loads that user's database row with a parameterized query. |
+| Route protection | Redirect guests to login; return 403 for customers who open staff pages. | `login_required` redirects unauthenticated users to `/login`; `staff_required` aborts with 403 unless the authenticated user has the staff role. Protected customer route: `/order/new`. Protected customer-order route: `/orders`. Staff-only routes/actions: `/kitchen`, `/admin/menu`, `/admin/menu/new`, `/items/<item_id>/edit`, `/items/<item_id>/delete`, and `/orders/<order_id>/status`. |
+| Order ownership | Customers see only orders whose user_id matches their own user ID. | Customer order history filters with `WHERE orders.user_id = ?` using `g.user["id"]`. Staff order history omits that filter and displays all orders. The `/order/new` POST inserts `g.user["id"]` into `orders.user_id` and then inserts the selected item into `order_items`. |
+| Navigation | Show links based on whether the visitor is logged in and their role. | `templates/base.html` always shows Home and Menu; guests see Login and Register; customers see Place Order and My Orders; staff see Kitchen Board and Menu Admin; authenticated users get a POST logout form. |
+| Pico CSS | Apply Pico CSS consistently through base.html. | `templates/base.html` loads Pico CSS 2 from jsDelivr in the shared `<head>` and wraps the flash messages and page content block in `<main class="container">`. |
+| Custom 404 | Display a custom page and return HTTP status 404. | `app.py` registers `page_not_found` with `@app.errorhandler(404)` and returns `render_template("404.html"), 404`. `templates/404.html` displays “Page Not Found” and links to the home endpoint. Tests confirmed the custom page and 404 status for guests, customers, and staff. |
+
+### AI Assistance Record
+
+| Record | Details |
+|---|---|
+| Assignment input | The project owner supplied the authentication assignment instructions and requested that the existing Café Calle Ocho Flask application be updated to meet them. |
+| AI assistance | The AI assistant using Copilot SDK in VS Code inspected the existing application, implemented the authentication and role-based access changes, created the required templates, and documented the work in this log. |
+| Review and validation | The implementation was checked against the assignment requirements. Flask test-client checks covered registration/login, guest/customer/staff route access, private customer orders, staff access to all orders, and the custom 404 response. Checks used an isolated temporary database. |
+| AI-generated documentation | Added the Access Test Results table with observed responses and the Application Features and Implementation Notes table describing relevant schema, route, and template evidence. |
+| Limitations | The development staff credential is for local assignment testing only. The project still uses the specified development secret-key fallback unless `SECRET_KEY` is set in the environment. |
