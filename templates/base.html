@@ -21,10 +21,24 @@
         <ul>
             <li><a href="{{ url_for('home') }}">Home</a></li>
             <li><a href="{{ url_for('menu') }}">Menu</a></li>
-            <li><a href="{{ url_for('new_order') }}">Place Order</a></li>
-            <li><a href="{{ url_for('kitchen') }}">Kitchen</a></li>
-            <li><a href="{{ url_for('orders') }}">Order History</a></li>
-            <li><a href="{{ url_for('admin_menu') }}">Menu Admin</a></li>
+            {% if g.user is none %}
+                <li><a href="{{ url_for('login') }}">Login</a></li>
+                <li><a href="{{ url_for('register') }}">Register</a></li>
+            {% else %}
+                {% if g.user["role"] == "customer" %}
+                    <li><a href="{{ url_for('new_order') }}">Place Order</a></li>
+                    <li><a href="{{ url_for('orders') }}">My Orders</a></li>
+                {% endif %}
+                {% if g.user["role"] == "staff" %}
+                    <li><a href="{{ url_for('kitchen') }}">Kitchen Board</a></li>
+                    <li><a href="{{ url_for('admin_menu') }}">Menu Admin</a></li>
+                {% endif %}
+                <li>
+                    <form method="post" action="{{ url_for('logout') }}">
+                        <button type="submit" class="secondary">Logout</button>
+                    </form>
+                </li>
+            {% endif %}
         </ul>
     </nav>
 

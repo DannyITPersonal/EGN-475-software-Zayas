@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found - Cafe Calle Ocho{% endblock %}
+
+{% block content %}
+<h1>Page Not Found</h1>
+<p>The requested page does not exist.</p>
+<a href="{{ url_for('home') }}" role="button">Return Home</a>
+{% endblock %}

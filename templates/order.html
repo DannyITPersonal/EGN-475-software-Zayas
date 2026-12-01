@@ -9,7 +9,7 @@
 
 <p>Select your favorite items from our menu.</p>
 
-<form>
+<form method="post">
 
     <label for="customer">Customer Name</label>
     <input type="text" id="customer" name="customer"
@@ -29,9 +29,7 @@
     <input type="number" id="quantity" name="quantity"
            min="1" value="1">
 
-    <button type="button" disabled>
-        Ordering Available in Week 4
-    </button>
+    <button type="submit">Place Order</button>
 
 </form>
 

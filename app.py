@@ -1,6 +1,7 @@
 import math
 import os
 import sqlite3
+import functools
 from flask import (
     Flask,
     render_template,
@@ -8,8 +9,11 @@ from flask import (
     redirect,
     url_for,
     abort,
-    flash
+    flash,
+    session,
+    g,
 )
+from werkzeug.security import generate_password_hash, check_password_hash
 import db
 
 app = Flask(__name__)
@@ -29,6 +33,36 @@ NEXT_STATUS = {
     "preparing": "ready",
     "ready": "picked up",
 }
+
+
+@app.before_request
+def load_logged_in_user():
+    user_id = session.get("user_id")
+    if user_id is None:
+        g.user = None
+    else:
+        g.user = db.get_db().execute(
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+
+
+def login_required(view):
+    @functools.wraps(view)
+    def wrapped_view(**kwargs):
+        if g.user is None:
+            return redirect(url_for("login"))
+        return view(**kwargs)
+    return wrapped_view
+
+
+def staff_required(view):
+    @functools.wraps(view)
+    def wrapped_view(**kwargs):
+        if g.user is None or g.user["role"] != "staff":
+            abort(403)
+        return view(**kwargs)
+    return wrapped_view
 
 
 def validate_item(form, item_id=None):
@@ -97,6 +131,63 @@ def home():
     return render_template("index.html")
 
 
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        if not username:
+            flash("Username is required.")
+        elif len(password) < 8:
+            flash("Password must be at least 8 characters.")
+        else:
+            database = db.get_db()
+            try:
+                database.execute(
+                    """
+                    INSERT INTO users (username, password_hash, role)
+                    VALUES (?, ?, ?)
+                    """,
+                    (username, generate_password_hash(password), "customer"),
+                )
+                database.commit()
+            except sqlite3.IntegrityError:
+                flash("That username is taken")
+            else:
+                flash("Registration successful. Please log in.")
+                return redirect(url_for("login"))
+
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        user = db.get_db().execute(
+            "SELECT * FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+
+        if user is None or not check_password_hash(user["password_hash"], password):
+            flash("Incorrect username or password.")
+        else:
+            session.clear()
+            session["user_id"] = user["id"]
+            return redirect(url_for("home"))
+
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    flash("You have been logged out.")
+    return redirect(url_for("home"))
+
+
 # Menu page
 @app.route("/menu")
 def menu():
@@ -117,6 +208,8 @@ def menu():
 
 # Menu administration page
 @app.route("/admin/menu")
+@login_required
+@staff_required
 def admin_menu():
     database = db.get_db()
     items = database.execute(
@@ -152,6 +245,8 @@ def item_detail(item_id):
 
 # Add a menu item
 @app.route("/admin/menu/new", methods=["GET", "POST"])
+@login_required
+@staff_required
 def new_menu_item():
     if request.method == "POST":
         name_input = request.form.get("name", "")
@@ -199,6 +294,8 @@ def new_menu_item():
 
 # Edit a menu item
 @app.route("/items/<int:item_id>/edit", methods=["GET", "POST"])
+@login_required
+@staff_required
 def edit_menu_item(item_id):
     database = db.get_db()
     item = database.execute(
@@ -266,6 +363,8 @@ def edit_menu_item(item_id):
 
 # Delete or disable a menu item
 @app.route("/items/<int:item_id>/delete", methods=["POST"])
+@login_required
+@staff_required
 def delete_item(item_id):
     database = db.get_db()
     item = database.execute(
@@ -315,13 +414,60 @@ def delete_item(item_id):
 
 
 # New order page
-@app.route("/order/new")
+@app.route("/order/new", methods=["GET", "POST"])
+@login_required
 def new_order():
-    return render_template("order.html", items=SAMPLE_ITEMS)
+    database = db.get_db()
+    if request.method == "POST":
+        customer_name = request.form.get("customer", "").strip()
+        item_id = request.form.get("item", type=int)
+        quantity = request.form.get("quantity", type=int)
+
+        if not customer_name:
+            flash("Customer name is required.")
+        elif item_id is None or quantity is None or quantity < 1:
+            flash("Select a menu item and enter a valid quantity.")
+        else:
+            item = database.execute(
+                "SELECT id FROM menu_items WHERE id = ? AND available = 1",
+                (item_id,),
+            ).fetchone()
+            if item is None:
+                flash("The selected menu item is unavailable.")
+            else:
+                cursor = database.execute(
+                    """
+                    INSERT INTO orders (user_id, customer_name, status, notes)
+                    VALUES (?, ?, 'received', '')
+                    """,
+                    (g.user["id"], customer_name),
+                )
+                database.execute(
+                    """
+                    INSERT INTO order_items (order_id, menu_item_id, quantity)
+                    VALUES (?, ?, ?)
+                    """,
+                    (cursor.lastrowid, item_id, quantity),
+                )
+                database.commit()
+                flash("Order placed successfully.")
+                return redirect(url_for("orders"))
+
+    items = database.execute(
+        """
+        SELECT id, name, price_cents
+        FROM menu_items
+        WHERE available = 1
+        ORDER BY name
+        """
+    ).fetchall()
+    return render_template("order.html", items=items)
 
 
 # Update an order's status
 @app.route("/orders/<int:order_id>/status", methods=["POST"])
+@login_required
+@staff_required
 def update_order_status(order_id):
     database = db.get_db()
     order = database.execute(
@@ -357,6 +503,8 @@ def update_order_status(order_id):
 
 # Kitchen board
 @app.route("/kitchen")
+@login_required
+@staff_required
 def kitchen():
     database = db.get_db()
     orders = database.execute(
@@ -382,8 +530,59 @@ def kitchen():
 
 # Order history
 @app.route("/orders")
+@login_required
 def orders():
-    return render_template("history.html", orders=SAMPLE_ORDERS)
+    database = db.get_db()
+    if g.user["role"] == "staff":
+        orders = database.execute(
+            """
+            SELECT orders.id,
+                   orders.customer_name AS customer,
+                   COALESCE(group_concat(menu_items.name, ', '), '') AS items,
+                   COALESCE(
+                       (SELECT SUM(order_items.quantity * menu_items.price_cents)
+                        FROM order_items
+                        JOIN menu_items ON menu_items.id = order_items.menu_item_id
+                        WHERE order_items.order_id = orders.id),
+                       0
+                   ) AS total_cents,
+                   orders.status
+            FROM orders
+            LEFT JOIN order_items ON order_items.order_id = orders.id
+            LEFT JOIN menu_items ON menu_items.id = order_items.menu_item_id
+            GROUP BY orders.id
+            ORDER BY orders.created_at DESC
+            """
+        ).fetchall()
+    else:
+        orders = database.execute(
+            """
+            SELECT orders.id,
+                   orders.customer_name AS customer,
+                   COALESCE(group_concat(menu_items.name, ', '), '') AS items,
+                   COALESCE(
+                       (SELECT SUM(order_items.quantity * menu_items.price_cents)
+                        FROM order_items
+                        JOIN menu_items ON menu_items.id = order_items.menu_item_id
+                        WHERE order_items.order_id = orders.id),
+                       0
+                   ) AS total_cents,
+                   orders.status
+            FROM orders
+            LEFT JOIN order_items ON order_items.order_id = orders.id
+            LEFT JOIN menu_items ON menu_items.id = order_items.menu_item_id
+            WHERE orders.user_id = ?
+            GROUP BY orders.id
+            ORDER BY orders.created_at DESC
+            """,
+            (g.user["id"],),
+        ).fetchall()
+    return render_template("history.html", orders=orders)
+
+
+@app.errorhandler(404)
+def page_not_found(error):
+    return render_template("404.html"), 404
 
 
 if __name__ == "__main__":
