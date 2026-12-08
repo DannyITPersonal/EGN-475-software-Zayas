@@ -1,5 +1,6 @@
 import math
 import os
+import secrets
 import sqlite3
 import functools
 from flask import (
@@ -33,6 +34,11 @@ NEXT_STATUS = {
     "preparing": "ready",
     "ready": "picked up",
 }
+
+MAX_CUSTOMER_NAME_LENGTH = 100
+MAX_ORDER_QUANTITY = 100
+MAX_USERNAME_LENGTH = 100
+MAX_MENU_ITEM_NAME_LENGTH = 100
 
 
 @app.before_request
@@ -73,6 +79,8 @@ def validate_item(form, item_id=None):
 
     if not name:
         errors.append("Menu item name is required.")
+    elif len(name) > MAX_MENU_ITEM_NAME_LENGTH:
+        errors.append("Menu item name must be 100 characters or fewer.")
     else:
         normalized_name = " ".join(name.split()).casefold()
         existing_items = db.get_db().execute(
@@ -139,6 +147,8 @@ def register():
 
         if not username:
             flash("Username is required.")
+        elif len(username) > MAX_USERNAME_LENGTH:
+            flash("Username must be 100 characters or fewer.")
         elif len(password) < 8:
             flash("Password must be at least 8 characters.")
         else:
@@ -422,11 +432,16 @@ def new_order():
         customer_name = request.form.get("customer", "").strip()
         item_id = request.form.get("item", type=int)
         quantity = request.form.get("quantity", type=int)
+        submitted_token = request.form.get("order_token", "").strip()
 
         if not customer_name:
             flash("Customer name is required.")
+        elif len(customer_name) > MAX_CUSTOMER_NAME_LENGTH:
+            flash("Customer name must be 100 characters or fewer.")
         elif item_id is None or quantity is None or quantity < 1:
             flash("Select a menu item and enter a valid quantity.")
+        elif quantity > MAX_ORDER_QUANTITY:
+            flash("Quantity cannot exceed 100.")
         else:
             item = database.execute(
                 "SELECT id FROM menu_items WHERE id = ? AND available = 1",
@@ -435,23 +450,38 @@ def new_order():
             if item is None:
                 flash("The selected menu item is unavailable.")
             else:
-                cursor = database.execute(
-                    """
-                    INSERT INTO orders (user_id, customer_name, status, notes)
-                    VALUES (?, ?, 'received', '')
-                    """,
-                    (g.user["id"], customer_name),
-                )
-                database.execute(
-                    """
-                    INSERT INTO order_items (order_id, menu_item_id, quantity)
-                    VALUES (?, ?, ?)
-                    """,
-                    (cursor.lastrowid, item_id, quantity),
-                )
-                database.commit()
+                existing_order = database.execute(
+                    "SELECT 1 FROM orders WHERE submission_token = ?",
+                    (submitted_token,),
+                ).fetchone() if submitted_token else None
+                if existing_order is not None:
+                    flash("This order was already submitted.")
+                    return redirect(url_for("orders"))
+                try:
+                    cursor = database.execute(
+                        """
+                        INSERT INTO orders (user_id, customer_name, submission_token, status, notes)
+                        VALUES (?, ?, ?, 'received', '')
+                        """,
+                        (g.user["id"], customer_name, submitted_token or None),
+                    )
+                    database.execute(
+                        """
+                        INSERT INTO order_items (order_id, menu_item_id, quantity)
+                        VALUES (?, ?, ?)
+                        """,
+                        (cursor.lastrowid, item_id, quantity),
+                    )
+                    database.commit()
+                except sqlite3.IntegrityError:
+                    database.rollback()
+                    flash("This order was already submitted.")
+                    return redirect(url_for("orders"))
                 flash("Order placed successfully.")
                 return redirect(url_for("orders"))
+
+    if "order_token" not in session:
+        session["order_token"] = secrets.token_hex(16)
 
     items = database.execute(
         """

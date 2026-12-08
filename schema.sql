@@ -25,6 +25,7 @@ CREATE TABLE orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     customer_name TEXT NOT NULL,
+    submission_token TEXT UNIQUE,
     status TEXT NOT NULL DEFAULT 'received',
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -10,6 +10,7 @@
 <p>Select your favorite items from our menu.</p>
 
 <form method="post">
+    <input type="hidden" name="order_token" value="{{ session['order_token'] }}">
 
     <label for="customer">Customer Name</label>
     <input type="text" id="customer" name="customer"

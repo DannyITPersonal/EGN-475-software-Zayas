@@ -381,3 +381,35 @@ No other project-specific Copilot prompts or responses were invented or added to
 | GitHub repository contents | Saved after push | [w7a1_github_repository.png](./iteration_screenshots/w7a1_github_repository.png) |
 
 The GitHub screenshot was recaptured after the push on December 8, 2026. It shows commit `0aaac15`, the `tests` folder, `pytest.ini`, `requirements.txt`, and the project update after the Week 7 testing commit.
+
+## Week 7 Assignment 2 — Bug Bash and Fix Log — December 8, 2026
+
+**Project:** Café Calle Ocho Ordering Application
+
+**Tester:** Tested alone in the VS Code project environment
+
+AI assistance was used to identify reproducible input and duplicate-submission risks, draft the bug-bash verification tests, implement fixes, and create the submission document.
+
+| Bug | Area | Reproduction evidence | Severity | Fix | Regression test |
+|---|---|---|---|---|---|
+| #1 | `/order/new` customer name | Submit a name containing 101 characters. The old code accepted it and saved the order. | Medium | Added a 100-character maximum and validation message. | `test_bugbash_customer_name_too_long_rejected` |
+| #2 | `/order/new` quantity | Submit quantity 101. The old code accepted it and saved an oversized order. | Medium | Added a maximum quantity of 100. | `test_bugbash_quantity_limit_rejected` |
+| #3 | `/order/new` duplicate submission | Submit the same form token from two tabs. The old code saved duplicate orders. | High | Added a database-unique `submission_token` and duplicate-submission response. | `test_bugbash_duplicate_order_submission_rejected` |
+| #4 | `/register` username | Submit a 101-character username. The old code accepted it. | Medium | Added a 100-character username maximum. | `test_bugbash_registration_username_too_long_rejected` |
+| #5 | `/admin/menu/new` item name | Submit a 101-character menu-item name. The old code accepted it. | Medium | Added a 100-character menu-item-name maximum. | `test_bugbash_menu_item_name_too_long_rejected` |
+
+The bug bash also checked the existing validation, role protection, status rollback, sold-out item, and old-link behaviors. The quantity-zero, blank-name, customer-kitchen-access, and backward-status tests all passed and required no additional application fix.
+
+### Bug bash AI prompts
+
+| Prompt | What Copilot produced | Decision | Why |
+|---|---|---|---|
+| Add pytest reproduction tests for a 101-character customer name and quantity 101. | Tests that submitted the values and checked for saved database rows. | Changed | Added exact form fields, temporary database checks, and the application's real `/order/new` route. |
+| Explain how to prevent two browser tabs from submitting the same order twice. | A session-token or database-idempotency approach. | Changed | Kept database uniqueness as the durable protection and rejected duplicate submission tokens before saving order items. |
+| Add a regression test for overlong usernames and menu item names. | Password and menu validation test patterns. | Changed | Matched the real `/register` and `/admin/menu/new` routes and verified no overlong row was inserted. |
+
+Final regression verification on December 8, 2026:
+
+```text
+21 passed, 3 subtests passed in 14.70s
+```

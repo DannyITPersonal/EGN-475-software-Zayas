@@ -106,6 +106,25 @@ class AuthenticationAccessTests(unittest.TestCase):
         self.assertEqual(duplicate_username.status_code, 200)
         self.assertIn(b"That username is taken", duplicate_username.data)
 
+    def test_bugbash_registration_username_too_long_rejected(self):
+        long_username = "U" * 101
+        response = self.guest.post(
+            "/register",
+            data={"username": long_username, "password": "Customer123"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            b"Username must be 100 characters or fewer.",
+            response.data,
+        )
+        with app.app_context():
+            saved_user = db.get_db().execute(
+                "SELECT 1 FROM users WHERE username = ?",
+                (long_username,),
+            ).fetchone()
+        self.assertIsNone(saved_user)
+
     def test_login_uses_same_message_for_invalid_credentials(self):
         unknown_user = self.guest.post(
             "/login",

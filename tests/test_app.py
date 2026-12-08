@@ -126,3 +126,121 @@ def test_invalid_status_transition_rejected(client):
             "SELECT status FROM orders WHERE id = 103"
         ).fetchone()["status"]
     assert status == "ready"
+
+
+# BUG BASH #1: Customer names longer than 100 characters must be rejected.
+def test_bugbash_customer_name_too_long_rejected(client):
+    login(client, "ana")
+    long_name = "A" * 101
+    response = client.post(
+        "/order/new",
+        data={"customer": long_name, "item": "1", "quantity": "1"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    assert b"Customer name must be 100 characters or fewer." in response.data
+
+    with app.app_context():
+        saved_order = db.get_db().execute(
+            "SELECT 1 FROM orders WHERE customer_name = ?",
+            (long_name,),
+        ).fetchone()
+    assert saved_order is None
+
+
+# BUG BASH #2: An order quantity above 100 must be rejected.
+def test_bugbash_quantity_limit_rejected(client):
+    login(client, "ana")
+    response = client.post(
+        "/order/new",
+        data={"customer": "Ana Torres", "item": "1", "quantity": "101"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    assert b"Quantity cannot exceed 100." in response.data
+
+    with app.app_context():
+        saved_order = db.get_db().execute(
+            """
+            SELECT 1
+            FROM orders
+            JOIN order_items ON order_items.order_id = orders.id
+            WHERE order_items.quantity = 101
+            """,
+        ).fetchone()
+    assert saved_order is None
+
+
+# BUG BASH #3: Reusing a submitted order token must not create another order.
+def test_bugbash_duplicate_order_submission_rejected(client):
+    login(client, "ana")
+
+    with app.app_context():
+        baseline_count = db.get_db().execute(
+            """
+            SELECT COUNT(*) AS count
+            FROM orders
+            WHERE customer_name = 'Ana Torres'
+            """,
+        ).fetchone()["count"]
+
+    first = client.post(
+        "/order/new",
+        data={
+            "customer": "Ana Torres",
+            "item": "1",
+            "quantity": "1",
+            "order_token": "bugbash-duplicate-token",
+        },
+        follow_redirects=False,
+    )
+    second = client.post(
+        "/order/new",
+        data={
+            "customer": "Ana Torres",
+            "item": "1",
+            "quantity": "1",
+            "order_token": "bugbash-duplicate-token",
+        },
+        follow_redirects=False,
+    )
+
+    assert first.status_code == 302
+    assert second.status_code == 302
+
+    with app.app_context():
+        saved_orders = db.get_db().execute(
+            """
+            SELECT COUNT(*) AS count
+            FROM orders
+            WHERE customer_name = 'Ana Torres'
+            """,
+        ).fetchone()["count"]
+    assert saved_orders == baseline_count + 1
+
+
+# BUG BASH #5: Menu item names longer than 100 characters must be rejected.
+def test_bugbash_menu_item_name_too_long_rejected(client):
+    login(client, "admin")
+    long_name = "M" * 101
+    response = client.post(
+        "/admin/menu/new",
+        data={
+            "name": long_name,
+            "category": "Food",
+            "price": "3.00",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 200
+    assert b"Menu item name must be 100 characters or fewer." in response.data
+
+    with app.app_context():
+        saved_item = db.get_db().execute(
+            "SELECT 1 FROM menu_items WHERE name = ?",
+            (long_name,),
+        ).fetchone()
+    assert saved_item is None
