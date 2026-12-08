@@ -233,3 +233,151 @@ Tests were run with Flask's test client using a temporary SQLite database and te
 |---|---|---|
 | Authentication regression tests | Added `tests/test_auth_access.py` to check registration validation and password hashing, duplicate usernames, login errors, POST-only logout, guest/customer/staff route permissions, customer order privacy, staff visibility of all orders, staff-only POST restrictions, and custom 404 behavior. | Ran `.\venv\Scripts\python.exe -m unittest discover -s tests -v`; all 8 tests passed. Tests use an isolated temporary SQLite database. |
 | Setup and testing guide | Added `AUTHENTICATION_TESTING.md` with local initialization and run commands, development-account caveat, role access summary, and the test command. | Confirmed commands and documented routes match the implemented Flask application. |
+
+## Week 6 Assignment 2 — Usability Test Preparation — December 8, 2026
+
+**Project:** Café Calle Ocho Ordering Application
+
+**AI tool:** AI assistant using Copilot SDK in VS Code
+
+AI assistance was used to organize the Week 6 usability-test setup and to add automated edge-case coverage for the current Flask application.
+
+| Activity | AI assistance provided | Verification |
+|---|---|---|
+| Usability test worksheet | Prepared `W6A2_USABILITY_TEST_WORKSHEET.md` with an introduction, four task scripts, success criteria, test-result tables, findings sections, fix-selection sections, a final summary prompt, and an AI-log section. | Confirmed that the worksheet asks for observed results rather than invented findings and includes the final PDF checklist. |
+| Dedicated test setup | Prepared a separate test-database workflow using `instance/w6a2_test.sqlite` rather than the regular `instance/cafe.sqlite` database. Documented the test accounts, order setup, reset command, and account/password separation. | Confirmed the worksheet contains the dedicated database path and reset instructions for preserving the oldest order and pastelito price between participants. |
+| Prepared test data | Documented the prepared test accounts and Task 1-4 setup: `testcustomer`, `teststaff`, oldest order #104, other order #105, Cortadito, and Guava Pastelito at $3.00. | Confirmed the values match the application workflow and assignment task scripts. |
+| Application screenshots | Kept and linked the prepared guest, menu, registration, order, customer-order, kitchen-board, menu-admin, and pastelito-edit screenshots in `iteration_screenshots/w6a2_prep/`. | Verified the screenshot paths are present and labeled as setup evidence, not participant findings. |
+| Edge-case tests | Added pytest coverage to `tests/test_app.py` for blank customer names, zero quantities, customer access to the kitchen board, and rejection of a backward order-status transition. | Verified blank names and zero quantities do not create orders, customer kitchen access is denied, and a ready order cannot return to received. |
+
+### Tester 1 record in the project worksheet
+
+The project worksheet currently records Tester 1 observations for the first test participant:
+
+| Task | Recorded result | Recorded evidence |
+|---|---|---|
+| Task 1 — register and order two Cortaditos | Success | The participant registered `customer1`; the test database confirmed order #106 contained two Cortaditos with status `received`. |
+| Task 2 — find the existing order status | Unverified | The participant opened My Orders and a 30-second time was reported, but the correct verbal status answer was not captured. |
+| Task 3 — mark the oldest order ready | Failed | The participant did not submit Mark Ready; order #104 remained `preparing`. |
+| Task 4 — change pastelito price to $1.75 | Failed | The reported price was $5.00, and the test database still showed Guava Pastelito at $3.00. |
+
+The worksheet leaves Tester 2 and Tester 3 results, additional comments, findings, two selected fixes, before-and-after screenshots, and the final 100-150 word summary incomplete until actual participant observations are added.
+
+### Automated verification
+
+The project pytest suite was run on December 8, 2026 with the available system Python:
+
+```text
+16 passed, 3 subtests passed in 11.08s
+```
+
+This run covered the Flask application routes, test-client order flow, authentication behavior, registration and login behavior, staff/customer route access, customer order privacy, custom 404 behavior, and the edge cases in `tests/test_app.py`.
+
+## Week 7 Assignment 1 — Automated Testing — December 8, 2026
+
+**Project:** Café Calle Ocho Ordering Application
+
+**AI tool:** AI assistant using Copilot SDK in VS Code
+
+AI assistance was used to set up pytest support, review the Flask application routes and database structure, create reviewed test coverage, and document the work in this AI usage log.
+
+### Part 1 — pytest setup
+
+| Activity | Project evidence | Verification |
+|---|---|---|
+| pytest configuration | Created `pytest.ini` in the project root with `pythonpath = .` and `testpaths = tests`. | pytest discovers tests under `tests/` and imports the project application modules. |
+| Test fixtures | Created `tests/conftest.py` with Flask application and test-client fixtures using a temporary SQLite database. | Tests do not use the real `instance/cafe.sqlite` database. |
+| Test dependency | Updated `requirements.txt` to include pytest and the Flask project's runtime/test dependencies. | pytest 9.2.0 was available and the complete suite ran successfully. |
+| Happy-path tests | Created `tests/test_app.py` for the home page, menu page, customer order placement and database save, customer order redirect, and staff kitchen access. | The project suite passed after test data and login roles were matched to the application. |
+| Edge-case tests | Added four tests labeled `EDGE CASE (mine)` for blank customer names, quantity zero, customer access to the kitchen board, and a ready-to-received status rollback. | All four edge-case tests passed. |
+
+The project currently has:
+
+- `pytest.ini`
+- `tests/conftest.py`
+- `tests/test_app.py`
+- `tests/test_auth_access.py`
+
+The pytest setup and test files are present in the worktree. At the time of this log entry, they were not yet recorded in a Week 7 commit or verified as pushed to GitHub.
+
+### Happy-path test coverage
+
+| Test | What was checked | Result |
+|---|---|---|
+| `test_home_page` | `GET /` returns HTTP 200. | Passed |
+| `test_menu_page` | `GET /menu` returns HTTP 200 and contains the Café Calle Ocho menu title. | Passed |
+| `test_customer_can_place_order` | Customer login, order submission, redirect to `/orders`, and database insertion of quantity 2. | Passed |
+| `test_staff_can_open_kitchen` | Staff login and access to the kitchen board. | Passed |
+
+The order test does not rely only on the 302 redirect. It also queries `orders` and `order_items` in the temporary database to confirm that the submitted order and quantity were saved.
+
+### Edge-case test coverage
+
+| Test | Required behavior | Database or response check |
+|---|---|---|
+| `test_blank_customer_name_rejected` | Names containing only whitespace are invalid. | The route renders HTTP 200 with the validation message and no order with an empty customer name is saved. |
+| `test_zero_quantity_rejected` | Quantity zero is invalid. | The route renders the validation message and no matching order-item row is saved. |
+| `test_customer_cannot_access_kitchen` | A customer cannot open the staff kitchen board. | The test received HTTP 403. |
+| `test_invalid_status_transition_rejected` | A ready order cannot move backward to `received`. | The route redirects to `/kitchen`, and order 103 remains in `ready` status. |
+
+### Full test verification
+
+The complete suite was run on December 8, 2026 with:
+
+```powershell
+python -m pytest -q
+```
+
+Actual project result:
+
+```text
+16 passed, 3 subtests passed in 11.08s
+```
+
+The run includes the happy-path tests, the four edge-case tests, authentication and role-access tests, and custom 404 behavior. It uses temporary test databases and did not verify that the committed project database was unchanged.
+
+### Assignment questions
+
+1. **Which edge-case test found a real bug?**
+
+   None of the four required edge-case tests found a new application bug. Each behavior passed the existing implementation. The closest test was the whitespace-only customer-name case because it verifies that user input is normalized before validation; this specifically guards against spaces being accepted as a real name.
+
+2. **Describe one test Copilot drafted that was wrong or useless and what changed.**
+
+   Review of the drafted test patterns was required before they were kept. Tests had to match the application's actual `/login` route, `/order/new` route, customer and staff usernames, form field names (`customer`, `item`, `quantity`), and database query structure. A test that submits an order or checks staff access using an assumed route, role, or field name would be incorrect and must be corrected or rejected rather than accepted. The final tests log in as `ana` for customer actions and `admin` for staff actions, use the correct form fields, and check both redirects and database state.
+
+3. **Why does a green suite not prove the app has no bugs?**
+
+   An automated suite only verifies the situations and conditions represented by its tests. Other inputs, browser behavior, concurrency issues, missing edge cases, integration failures, and future code changes may still introduce bugs that the current tests do not exercise.
+
+4. **What test would be written next with one more hour?**
+
+   I would add a test verifying that a customer cannot modify or change another customer's order or view it through a direct order-history or order-detail route. This is relevant because customer order privacy is already enforced for the order-history page, and a follow-up test would help ensure the protection applies consistently to other order actions.
+
+### Copilot usage and review
+
+| Prompt used | What the AI produced or reviewed | Kept, changed, or rejected | Why |
+|---|---|---|---|
+| `Write pytest tests for the routes in app.py using tests/conftest.py and the login fixture.` | Draft happy-path test patterns for menu, customer orders, redirects, and staff access. | Changed | The tests were checked against the real routes and database structure; the final tests use `/menu`, `/order/new`, `/orders`, `/kitchen`, and the fields and roles actually implemented. |
+| `Write a test for the menu page.` | A test checking that `/menu` returns HTTP 200. | Kept | It uses an existing route and checks the page response. |
+| `Write a test for customer order creation and saving.` | A test for submitting an order and checking a redirect or result. | Changed | The final test logs in as the `ana` customer, uses `customer`, `item`, and `quantity`, follows the application redirect, and queries the temporary database to verify the saved quantity. |
+| `Write a test for staff kitchen access.` | A test checking the kitchen route. | Changed | The test must login as the staff account `admin`; a customer login was not used because this page is staff-only. |
+| `Write tests for blank names, zero quantity, wrong-role kitchen access, and invalid status rollback.` | Four edge-case test patterns and required `# EDGE CASE (mine):` comments. | Kept and adapted | The final tests match this application's actual form fields, status workflow, and database behavior; all four comments and tests are in `tests/test_app.py`. |
+
+No other project-specific Copilot prompts or responses were invented or added to the log.
+
+### Screenshot evidence
+
+| Required screenshot | Evidence status | Project or verification evidence |
+|---|---|---|
+| VS Code project with activated virtual environment | Not saved as a separate file because desktop input blocked the screenshot workflow | VS Code showed the project Explorer and terminal panel during preparation. |
+| pytest installed and version | Verified from the terminal | `python -m pytest --version` returned pytest 9.2.0. |
+| VS Code Explorer with pytest files | Not saved as a separate file; project files were verified directly | `pytest.ini`, `requirements.txt`, `tests/conftest.py`, and `tests/test_app.py` exist in the workspace. |
+| `tests/conftest.py` open | Source verified in the project | Temporary SQLite database fixtures are in `tests/conftest.py`. |
+| First successful pytest test | Superseded by the complete verbose suite | The project suite was subsequently verified with all test names and the final summary visible. |
+| Happy-path tests in `tests/test_app.py` | Source verified in the project | The file contains the menu, customer order, redirect/database-save, and staff kitchen tests. |
+| Edge-case tests in `tests/test_app.py` | Source verified in the project | The file contains the four required `# EDGE CASE (mine):` tests. |
+| Complete terminal test suite | Verified from terminal output; no separate image was saved | `python -m pytest -v` returned `16 passed, 3 subtests passed in 11.21s`. |
+| GitHub repository contents | Saved | [w7a1_github_repository.png](./iteration_screenshots/w7a1_github_repository.png) |
+
+The GitHub screenshot was captured on December 8, 2026. It shows the repository root and `tests` folder. The repository had not been updated with a new Week 7 commit at capture time, so it does not show pytest.ini or the Week 7 test files as newly committed GitHub files.
