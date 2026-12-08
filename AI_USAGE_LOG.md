@@ -378,6 +378,6 @@ No other project-specific Copilot prompts or responses were invented or added to
 | Happy-path tests in `tests/test_app.py` | Source verified in the project | The file contains the menu, customer order, redirect/database-save, and staff kitchen tests. |
 | Edge-case tests in `tests/test_app.py` | Source verified in the project | The file contains the four required `# EDGE CASE (mine):` tests. |
 | Complete terminal test suite | Verified from terminal output; no separate image was saved | `python -m pytest -v` returned `16 passed, 3 subtests passed in 11.21s`. |
-| GitHub repository contents | Saved | [w7a1_github_repository.png](./iteration_screenshots/w7a1_github_repository.png) |
+| GitHub repository contents | Saved after push | [w7a1_github_repository.png](./iteration_screenshots/w7a1_github_repository.png) |
 
-The GitHub screenshot was captured on December 8, 2026. It shows the repository root and `tests` folder. The repository had not been updated with a new Week 7 commit at capture time, so it does not show pytest.ini or the Week 7 test files as newly committed GitHub files.
+The GitHub screenshot was recaptured after the push on December 8, 2026. It shows commit `0aaac15`, the `tests` folder, `pytest.ini`, `requirements.txt`, and the project update after the Week 7 testing commit.
