@@ -47,6 +47,19 @@ def init_db():
             "admin",
         ),
     )
+    db.execute(
+        """
+        INSERT INTO users (username, password_hash, role)
+        SELECT ?, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = ?)
+        """,
+        (
+            "test-customer",
+            generate_password_hash("Customer12345"),
+            "customer",
+            "test-customer",
+        ),
+    )
     db.commit()
 
 

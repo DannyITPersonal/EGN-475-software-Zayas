@@ -85,6 +85,16 @@ class AuthenticationAccessTests(unittest.TestCase):
         self.assertTrue(check_password_hash(user["password_hash"], "NewCustomer123"))
         self.assertEqual(user["role"], "customer")
 
+    def test_demo_customer_account_is_seeded_for_local_testing(self):
+        response = self.guest.post(
+            "/login",
+            data={"username": "test-customer", "password": "Customer12345"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.guest.get("/orders").status_code, 200)
+        self.assertEqual(self.guest.get("/kitchen").status_code, 403)
+
     def test_registration_rejects_invalid_and_duplicate_accounts(self):
         missing_username = self.guest.post(
             "/register",
