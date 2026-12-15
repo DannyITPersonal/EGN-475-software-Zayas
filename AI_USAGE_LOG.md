@@ -413,3 +413,23 @@ Final regression verification on December 8, 2026:
 ```text
 21 passed, 3 subtests passed in 14.70s
 ```
+
+## Week 8 Assignment 1 — Deployment Preparation — December 15, 2026
+
+**Project:** Café Calle Ocho Ordering Application
+
+**Project option:** Option A — Café order board
+
+| Prompt | What Copilot produced | Kept / changed / rejected | Why |
+|---|---|---|---|
+| Prepare the prototype for PythonAnywhere, finish the README, and make a DOCX submission document. | Inspected Flask configuration, database setup, tests, requirements, ignore rules, and existing screenshots; documented local setup and deployment steps; added a test-only customer account; prepared a DOCX with existing local screenshots and an explicit completion checklist. | Kept the deployment-preparation edits; did not claim a live deployment or invent external test evidence. | No PythonAnywhere account credentials or active Interactive 8A window were available, so deployment, phone testing, outside-user testing, and live screenshots could not be completed. |
+| Make sure the project has commits and create a submission-ready document. | Added focused changes and generated `EGN475_W8A1_ZayasDaniel.docx`; ran the test suite. | Changed the document to clearly mark missing live evidence and account-specific values as pending. | The document should be completed with real account details, live-site screenshots, phone/other-tester feedback, and deployment-log results before submission. |
+
+Verification on December 15, 2026:
+
+```text
+python -m pytest
+22 passed in 18.68s
+```
+
+The existing app already reads `SECRET_KEY` from the environment, stores its database in Flask's absolute instance path, seeds the sample menu and orders, and includes the required runtime/test dependencies in `requirements.txt`; those working parts were retained. No PythonAnywhere deployment was attempted, so there are no deployment errors to report yet.
