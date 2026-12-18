@@ -54,6 +54,8 @@ flask --app app run --debug
 
 Open `http://127.0.0.1:5000`. `init-db` creates the SQLite database under Flask's `instance` directory and loads the sample menu and orders. The schema drops existing tables, so run it only against an empty database or when you intend to reset all saved data. Do not reuse the example local secret or demo passwords outside testing.
 
+On startup, the app safely adds the order-submission token column and uniqueness index to an existing database if they are missing; existing orders are preserved.
+
 ## Demo accounts (testing only)
 
 | Role | Username | Password |

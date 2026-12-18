@@ -1,9 +1,40 @@
 
+import os
 import sqlite3
 import click
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
+
+
+def migrate_order_submission_token(database_path):
+    if not os.path.isfile(database_path):
+        return
+
+    connection = sqlite3.connect(database_path)
+    try:
+        with connection:
+            orders_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'orders'"
+            ).fetchone()
+            if orders_table is None:
+                return
+
+            columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(orders)")
+            }
+            if "submission_token" not in columns:
+                connection.execute(
+                    "ALTER TABLE orders ADD COLUMN submission_token TEXT"
+                )
+                connection.execute(
+                    """
+                    CREATE UNIQUE INDEX idx_orders_submission_token
+                    ON orders (submission_token)
+                    """
+                )
+    finally:
+        connection.close()
 
 
 def get_db():
@@ -70,5 +101,6 @@ def init_db_command():
 
 
 def init_app(app):
+    migrate_order_submission_token(app.config["DATABASE"])
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)

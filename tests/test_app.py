@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from app import app
@@ -244,3 +246,39 @@ def test_bugbash_menu_item_name_too_long_rejected(client):
             (long_name,),
         ).fetchone()
     assert saved_item is None
+
+
+def test_legacy_database_migration_preserves_orders_and_rejects_duplicate_tokens(
+    tmp_path,
+):
+    database_path = tmp_path / "legacy.sqlite"
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            CREATE TABLE orders (
+                id INTEGER PRIMARY KEY,
+                customer_name TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO orders (id, customer_name) VALUES (1, 'Existing order')"
+        )
+
+    db.migrate_order_submission_token(str(database_path))
+
+    with sqlite3.connect(database_path) as connection:
+        existing_order = connection.execute(
+            "SELECT id, customer_name, submission_token FROM orders WHERE id = 1"
+        ).fetchone()
+        assert existing_order == (1, "Existing order", None)
+
+        connection.execute(
+            "INSERT INTO orders (customer_name, submission_token) VALUES (?, ?)",
+            ("First order", "duplicate-check"),
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                "INSERT INTO orders (customer_name, submission_token) VALUES (?, ?)",
+                ("Duplicate order", "duplicate-check"),
+            )
